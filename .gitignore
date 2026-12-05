@@ -31,6 +31,10 @@ build/
 
 ### Environment & Secrets ###
 .env
+/data/lucene/*
+!/data/lucene/.gitkeep
+/data/lucene-multitenancy/*
+!/data/lucene-multitenancy/.gitkeep
 
 ### VS Code ###
 .vscode/

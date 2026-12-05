@@ -12,6 +12,8 @@ import java.util.List;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
+    boolean existsByEmail(String email);
+
     // Q7: Native SQL - Para cada usuario con perfil 'Estándar' y valoración <= 4,
     // mostrar id_usuario, nombre, apellidos y total de conexiones, ordenado descendentemente por total de conexiones.
     @Query(value = """

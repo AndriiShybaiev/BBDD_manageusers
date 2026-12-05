@@ -5,6 +5,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -25,8 +28,11 @@ public class Perfil implements Serializable {
 
     @Id
     @Column(name = "id_perfil")
+    @NotNull
     private Short id;
 
     @Column(name = "descripcion", length = 20)
+    @NotBlank
+    @Size(max = 20)
     private String descripcion;
 }

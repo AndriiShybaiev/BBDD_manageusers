@@ -1,6 +1,10 @@
 package com.bd.manageusers.model;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -9,6 +13,10 @@ import lombok.ToString;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
+import org.hibernate.search.mapper.pojo.mapping.definition.annotation.KeywordField;
+import com.bd.manageusers.validation.MayorDeEdad;
 
 import java.io.Serializable;
 import java.time.LocalDate;
@@ -19,6 +27,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "usuario")
+@Indexed
 @Cacheable
 @org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 @Data
@@ -40,15 +49,27 @@ public class Usuario implements Serializable {
     private String apodo;
 
     @Column(name = "email", nullable = false, length = 254)
+    @NotBlank
+    @Email
+    @Size(max = 254)
+    @KeywordField
     private String email;
 
     @Column(name = "nombre", nullable = false, length = 50)
+    @NotBlank
+    @Size(max = 50)
+    @FullTextField(analyzer = "name")
     private String nombre;
 
     @Column(name = "apellidos", nullable = false, length = 75)
+    @NotBlank
+    @Size(max = 75)
+    @FullTextField(analyzer = "name")
     private String apellidos;
 
     @Column(name = "nacido", nullable = false)
+    @NotNull
+    @MayorDeEdad
     private LocalDate nacido;
 
     @ManyToOne(fetch = FetchType.LAZY)

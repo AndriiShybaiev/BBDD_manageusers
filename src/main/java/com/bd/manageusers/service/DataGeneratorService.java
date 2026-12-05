@@ -70,7 +70,7 @@ public class DataGeneratorService {
             Perfil perfil = perfilRepository.findById(perfilId)
                     .orElseThrow(() -> new IllegalStateException("Perfil no encontrado con ID: " + perfilId));
             user.setPerfil(perfil);
-            user.setNacido(LocalDate.of(1950, 1, 1).plusDays(rnd.nextInt(25000)));
+            user.setNacido(LocalDate.now().minusYears(18L + rnd.nextInt(43)).minusDays(rnd.nextInt(365)));
 
             user = usuarioRepository.save(user);
             createdUserIds.add(user.getId());

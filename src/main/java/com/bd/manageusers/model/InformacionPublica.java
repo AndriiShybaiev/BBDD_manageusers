@@ -1,6 +1,9 @@
 package com.bd.manageusers.model;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -29,6 +32,7 @@ public class InformacionPublica implements Persistable<Integer>, Serializable {
     @OneToOne(fetch = FetchType.LAZY)
     @MapsId
     @JoinColumn(name = "id_usuario")
+    @NotNull
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private Usuario usuario;
@@ -43,6 +47,8 @@ public class InformacionPublica implements Persistable<Integer>, Serializable {
     private boolean mostrarNombre;
 
     @Column(name = "valoracion", nullable = false)
+    @DecimalMin("0.0")
+    @DecimalMax("10.0")
     private double valoracion;
 
     @Transient
