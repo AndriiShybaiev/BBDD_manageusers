@@ -42,4 +42,21 @@ class TenantIdentifierResolverTest {
 
         assertEquals(TenantIdentifierResolver.TENANT_POR_DEFECTO, resolver.resolveCurrentTenantIdentifier());
     }
+
+    @Test
+    void nestedWithTenantRestoresPreviousContext() {
+        TenantIdentifierResolver.setTenantID("P501user1");
+
+        String outerTenant = TenantIdentifierResolver.withTenant("P501user2", () -> {
+            assertEquals("P501user2", resolver.resolveCurrentTenantIdentifier());
+            String nestedTenant = TenantIdentifierResolver.withTenant("default",
+                    resolver::resolveCurrentTenantIdentifier);
+
+            assertEquals("default", nestedTenant);
+            return resolver.resolveCurrentTenantIdentifier();
+        });
+
+        assertEquals("P501user2", outerTenant);
+        assertEquals("P501user1", resolver.resolveCurrentTenantIdentifier());
+    }
 }

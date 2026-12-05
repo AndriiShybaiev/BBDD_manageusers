@@ -25,11 +25,16 @@ public class TenantIdentifierResolver implements CurrentTenantIdentifierResolver
 
     public static <T> T withTenant(String id, Supplier<T> operation) {
         Objects.requireNonNull(operation, "operation");
+        String previousTenant = TENANT.get();
         setTenantID(id);
         try {
             return operation.get();
         } finally {
-            clearTenant();
+            if (previousTenant == null) {
+                clearTenant();
+            } else {
+                TENANT.set(previousTenant);
+            }
         }
     }
 

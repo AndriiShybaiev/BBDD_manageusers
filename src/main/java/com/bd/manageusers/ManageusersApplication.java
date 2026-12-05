@@ -27,7 +27,7 @@ public class ManageusersApplication implements CommandLineRunner {
     private final MultiTenancyService multiTenancyService;
 
     static void main(String[] args) {
-        SpringApplication.run(ManageusersApplication.class, args);
+        System.exit(SpringApplication.exit(SpringApplication.run(ManageusersApplication.class, args)));
     }
 
     @Override

@@ -41,6 +41,14 @@ public class MultiTenancyService {
             TenantIdentifierResolver.withTenant(tenant, () -> {
                 System.out.println("=== Tenant activo: " + tenant + " ===");
 
+                Long usersBefore = transactionTemplate.execute(status -> {
+                    verifyDatabase(tenant);
+                    return usuarioRepository.count();
+                });
+                if (usersBefore == null) {
+                    throw new IllegalStateException("No se pudo contar usuarios en " + tenant);
+                }
+
                 List<Integer> ids = transactionTemplate.execute(status -> {
                     verifyDatabase(tenant);
                     return createUsers(names);
@@ -49,13 +57,30 @@ public class MultiTenancyService {
                     throw new IllegalStateException("No se pudieron crear usuarios en " + tenant);
                 }
 
-                transactionTemplate.executeWithoutResult(status -> {
-                    verifyDatabase(tenant);
-                    ids.forEach(id -> {
-                        Usuario user = usuarioRepository.findById(id).orElseThrow();
-                        System.out.println(user.getId() + " - " + user.getNombre() + " " + user.getApellidos());
+                try {
+                    transactionTemplate.executeWithoutResult(status -> {
+                        verifyDatabase(tenant);
+                        ids.forEach(id -> {
+                            Usuario user = usuarioRepository.findById(id).orElseThrow();
+                            System.out.println(user.getId() + " - " + user.getNombre() + " " + user.getApellidos());
+                        });
                     });
+                } finally {
+                    transactionTemplate.executeWithoutResult(status -> {
+                        verifyDatabase(tenant);
+                        ids.forEach(usuarioRepository::deleteById);
+                    });
+                }
+
+                Long usersAfter = transactionTemplate.execute(status -> {
+                    verifyDatabase(tenant);
+                    return usuarioRepository.count();
                 });
+                if (!usersBefore.equals(usersAfter)) {
+                    throw new IllegalStateException("El recuento de usuarios cambió en " + tenant + ": " +
+                            usersBefore + " -> " + usersAfter);
+                }
+                System.out.printf("Usuarios de prueba limpiados en %s; total sin cambios: %d%n", tenant, usersAfter);
                 return null;
             });
         }
@@ -63,6 +88,15 @@ public class MultiTenancyService {
 
     public void runCrossTenantTest() {
         String email = "cross.tenant." + UUID.randomUUID() + "@dlsi.ua.es";
+        Long usersBefore = TenantIdentifierResolver.withTenant(TENANT_1, () ->
+                transactionTemplate.execute(status -> {
+                    verifyDatabase(TENANT_1);
+                    return usuarioRepository.count();
+                }));
+        if (usersBefore == null) {
+            throw new IllegalStateException("No se pudo contar usuarios en " + TENANT_1);
+        }
+
         Integer userId = TenantIdentifierResolver.withTenant(TENANT_1, () ->
                 transactionTemplate.execute(status -> {
                     verifyDatabase(TENANT_1);
@@ -72,33 +106,48 @@ public class MultiTenancyService {
             throw new IllegalStateException("No se pudo crear el usuario de prueba cross-tenant");
         }
 
-        boolean visibleFromTenant1 = TenantIdentifierResolver.withTenant(TENANT_1, () ->
-                Boolean.TRUE.equals(transactionTemplate.execute(status -> {
+        try {
+            boolean visibleFromTenant1 = isVisibleInTenant(TENANT_1, TENANT_1, email);
+            boolean visibleFromTenant2 = isVisibleInTenant(TENANT_2, TENANT_2, email);
+            boolean visibleFromDefault = isVisibleInTenant(
+                    TenantIdentifierResolver.TENANT_POR_DEFECTO, "P501", email);
+
+            System.out.printf("Cross-tenant user %d (%s): visible en %s=%s, en %s=%s, en default P501=%s%n",
+                    userId, email, TENANT_1, visibleFromTenant1, TENANT_2, visibleFromTenant2, visibleFromDefault);
+            if (!visibleFromTenant1) {
+                throw new IllegalStateException("El usuario no fue visible en su tenant de origen " + TENANT_1);
+            }
+            if (visibleFromTenant2 || visibleFromDefault) {
+                throw new IllegalStateException("El usuario de " + TENANT_1 + " fue visible desde otro tenant");
+            }
+        } finally {
+            TenantIdentifierResolver.withTenant(TENANT_1, () -> {
+                transactionTemplate.executeWithoutResult(status -> {
                     verifyDatabase(TENANT_1);
-                    return usuarioRepository.existsByEmail(email);
-                })));
+                    usuarioRepository.deleteById(userId);
+                });
+                return null;
+            });
+        }
 
-        boolean visibleFromTenant2 = TenantIdentifierResolver.withTenant(TENANT_2, () ->
+        Long usersAfter = TenantIdentifierResolver.withTenant(TENANT_1, () ->
+                transactionTemplate.execute(status -> {
+                    verifyDatabase(TENANT_1);
+                    return usuarioRepository.count();
+                }));
+        if (!usersBefore.equals(usersAfter)) {
+            throw new IllegalStateException("El recuento de usuarios cambió en " + TENANT_1 + ": " +
+                    usersBefore + " -> " + usersAfter);
+        }
+        System.out.printf("Usuario cross-tenant eliminado; total sin cambios en %s: %d%n", TENANT_1, usersAfter);
+    }
+
+    private boolean isVisibleInTenant(String tenant, String expectedDatabase, String email) {
+        return TenantIdentifierResolver.withTenant(tenant, () ->
                 Boolean.TRUE.equals(transactionTemplate.execute(status -> {
-                    verifyDatabase(TENANT_2);
+                    verifyDatabase(expectedDatabase);
                     return usuarioRepository.existsByEmail(email);
                 })));
-
-        boolean visibleFromDefault = TenantIdentifierResolver.withTenant(
-                TenantIdentifierResolver.TENANT_POR_DEFECTO, () ->
-                        Boolean.TRUE.equals(transactionTemplate.execute(status -> {
-                            verifyDatabase("P501");
-                            return usuarioRepository.existsByEmail(email);
-                        })));
-
-        System.out.printf("Cross-tenant user %d (%s): visible en %s=%s, en %s=%s, en default P501=%s%n",
-                userId, email, TENANT_1, visibleFromTenant1, TENANT_2, visibleFromTenant2, visibleFromDefault);
-        if (!visibleFromTenant1) {
-            throw new IllegalStateException("El usuario no fue visible en su tenant de origen " + TENANT_1);
-        }
-        if (visibleFromTenant2 || visibleFromDefault) {
-            throw new IllegalStateException("El usuario de " + TENANT_1 + " fue visible desde otro tenant");
-        }
     }
 
     private List<Integer> createUsers(List<Name> names) {
